@@ -1,24 +1,12 @@
-"""BioEmu2 validation of the TESK1/TESK2 autoinhibitory-plug claim.
+"""BioEmu2 equilibrium ensembles of the TESK1/TESK2 autoinhibitory plug.
 
-Tests whether the plug's closed/open population responds to the anchor mutations,
-using equilibrium ensembles of the TETHERED single chain rather than the paper's
-two-chain untethered MD.
+The preprint's MD deletes the 331-396 linker and simulates the plug as a free peptide over
+250 ns, so its "% bound" is an escape dwell time. Here the plug stays tethered and BioEmu2
+draws i.i.d. from equilibrium, giving a population with a binomial CI. Expect the ordering
+to be comparable, not the absolute values.
 
-Why this is a different experiment, not a reproduction:
-  The published MD (koppikarp/tesk-autoinhibition-plug) deletes the 331-396 linker
-  and simulates the plug as a FREE PEPTIDE (chain A = core, chain B = plug). Its
-  headline "% bound < 4 A" is `plug_rmsd_to_start < 4 A` over a 250 ns window, so
-  with no re-binding on that timescale it measures escape dwell-time at an
-  undefined effective concentration, not an equilibrium population. Here the plug
-  stays covalently tethered through its real linker and BioEmu2 draws i.i.d. from
-  the equilibrium distribution, so the closed fraction is a genuine population with
-  a binomial CI. Expect the ORDERING to be comparable; the absolute percentages
-  are not the same quantity.
-
-Usage:
-  modal run modal_tesk_bioemu2.py --stage smoke                 # 1 variant, 8 samples
-  modal run modal_tesk_bioemu2.py --stage pilot                 # WT + triple-Ala, both MSA arms
-  modal run modal_tesk_bioemu2.py --stage full --msa-mode deep  # all 6 variants
+  modal run modal_tesk_bioemu2.py --stage smoke
+  modal run modal_tesk_bioemu2.py --stage all --run-name my-run
 """
 
 import os
@@ -56,7 +44,7 @@ ANCHOR_CONTACT_CUTOFF = 5.0  # A, min heavy-atom distance counted as an anchor c
 )
 def sample_variant(variant: str, msa_mode: str, num_samples: int,
                    batch_size: int, num_steps: int, run_name: str) -> dict:
-    """Draw an equilibrium ensemble for one variant. Returns a manifest, not frames."""
+    """Draw an equilibrium ensemble for one variant."""
     import json
 
     from bioemu2 import EmuSession, System, get_msa, load_model, save_frames
@@ -75,8 +63,7 @@ def sample_variant(variant: str, msa_mode: str, num_samples: int,
     system = System.from_description(proteins=[seq])
 
     if msa_mode == "query_only":
-        # Depth-1 alignment: the mutation cannot be washed out by homologs that
-        # all carry the wild-type residue. Off BioEmu2's benchmarked path.
+        # depth-1: no homologs to wash the mutation out; off the benchmarked path
         a3m = out / "query_only.a3m"
         a3m.write_text(f">{variant}\n{seq}\n")
         msa = get_msa(system, source=a3m)
@@ -90,8 +77,7 @@ def sample_variant(variant: str, msa_mode: str, num_samples: int,
 
     model = load_model()
     session = EmuSession(system, model=model, mode="equilibrium", msa=msa)
-    # Plain "edm": the steering presets (edm_gd/edm_fk/edm_fkc) would bias the
-    # very observable being measured.
+    # plain edm: the steering presets would bias the observable being measured
     sampler = sampler_from_preset("edm", mode="equilibrium", num_steps=num_steps)
     samples = session.sample(num_samples=num_samples, batch_size=batch_size,
                              sampler=sampler, seed=SEED)
@@ -129,8 +115,7 @@ def analyze(variant: str, msa_mode: str, run_name: str) -> dict:
     ref_path = VOL / "reference" / f"{con.uniprot}_afdb.pdb"
     ref_path.parent.mkdir(parents=True, exist_ok=True)
     if not ref_path.exists():
-        # Resolve the current model version: AFDB serves only the latest, so a
-        # hard-coded _v4/_v6 path 404s as soon as the entry is rebuilt.
+        # AFDB serves only the latest version, so a hard-coded _v4/_v6 path 404s
         ua = {"User-Agent": "Mozilla/5.0"}
         meta = requests.get(con.afdb_api, headers=ua, timeout=120)
         meta.raise_for_status()
@@ -143,7 +128,7 @@ def analyze(variant: str, msa_mode: str, run_name: str) -> dict:
         volume.commit()
     ref_full = md.load(str(ref_path))
 
-    # AFDB model is full-length UniProt numbering; the construct starts at first_resid.
+    # AFDB is full-length UniProt numbering; the construct starts at first_resid
     def ref_ca(resids):
         sel = [ref_full.topology.select(f"resSeq {r} and name CA") for r in resids]
         missing = [r for r, s in zip(resids, sel, strict=True) if len(s) == 0]
@@ -165,7 +150,6 @@ def analyze(variant: str, msa_mode: str, run_name: str) -> dict:
     core_ref, core_smp = ref_ca(core_resids), smp_ca([con.idx(r) for r in core_resids])
     plug_ref, plug_smp = ref_ca(plug_resids), smp_ca([con.idx(r) for r in plug_resids])
 
-    # Superpose every sample on the rigid core, then measure the plug in that frame.
     traj.superpose(ref_full, atom_indices=core_smp, ref_atom_indices=core_ref)
     d = traj.xyz[:, plug_smp, :] - ref_full.xyz[0, plug_ref, :]
     plug_rmsd = np.sqrt((d ** 2).sum(-1).mean(-1)) * 10.0  # nm -> A
@@ -179,7 +163,7 @@ def analyze(variant: str, msa_mode: str, run_name: str) -> dict:
     boot = rng.binomial(n, closed.mean(), size=5000) / n
     lo, hi = np.percentile(boot, [2.5, 97.5]) * 100
 
-    # Anchor contacts: min heavy-atom distance, valid even when mutated to Ala.
+    # min heavy-atom distance, so it stays valid when the residue is mutated to Ala
     anchors = {}
     for plug_r, core_r in con.anchors:
         a = traj.topology.select(f"resid {con.idx(plug_r)} and not element H")

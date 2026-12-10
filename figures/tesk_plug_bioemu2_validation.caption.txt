@@ -1,9 +1,0 @@
-caption: A $10 BioEmu2 equilibrium ensemble recovers the TESK2 plug mutational ordering reported by a 4.5 us AMBER MD campaign, with tight intervals where the MD's replicates are undetermined.
-campaign: tesk_bioemu2_validation
-run: tesk-pilot (Modal volume tesk-bioemu2, seed 20261210)
-shows: plug closed fraction per variant, BioEmu2 bars with bootstrap CI vs the preprint's per-replicate MD values
-hypothesis: an equilibrium emulator recovers the mutational ordering of a long MD campaign at ~1/1000 the cost
-key_numbers: T2_A404V 93.5%; T2_WT 83.5%; T2_R405A 71.5%; T2_N400A 66.5%; T2_F402A 4.5%; T2_NFR_AAA 0.0%; T1_WT 0.0%; T1_R384W 0.0%; cost 3.81 L40S GPU-h / $10.02 billed
-gates: deep-MSA arm only; depth-1 arm excluded (core RMSD 18.2 A = invalid fold)
-caveats: ordering agreement rests on 4 preprint-simulated variants (p~0.04); MD F402A replicates span 9.5-99.8% so its mean is not a usable comparison; N400A and R405A are new predictions with no MD counterpart; BioEmu2 and the AlphaFold reference pose are both MSA-conditioned so they are not fully independent
-source: code/plot_tesk_validation.py; data tesk_bioemu2/tesk-pilot_results.json

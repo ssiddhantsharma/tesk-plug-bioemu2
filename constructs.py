@@ -1,13 +1,9 @@
-"""TESK1/TESK2 autoinhibitory-plug constructs for the BioEmu2 validation.
+"""TESK1/TESK2 autoinhibitory-plug constructs.
 
-Sequences transcribed from UniProt Q96S53 (TESK2, 573 aa) and Q15569 (TESK1,
-628 aa), retrieved 2026-12-10. Residue numbering below is UniProt numbering.
-Every mutated position was checked against the retrieved record before being
-written here; `verify()` re-checks the plug motifs and mutation sites offline.
-
-Construct = natural contiguous span (core + real linker + plug). No GGS chimera:
-the real linker keeps the ColabFold alignment clean and avoids a short tether
-biasing the plug toward the closed state.
+Sequences transcribed from UniProt Q96S53 (TESK2) and Q15569 (TESK1), 2026-12-10;
+numbering is UniProt. Constructs are the natural contiguous span, core through real
+linker to plug, so the ColabFold alignment stays clean and no short tether biases the
+plug closed. Run this file to re-check the motifs and mutation sites offline.
 """
 
 from dataclasses import dataclass, field
