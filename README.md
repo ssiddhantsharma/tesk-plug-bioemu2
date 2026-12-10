@@ -5,18 +5,19 @@ BioEmu2 equilibrium ensembles instead of molecular dynamics.
 
 The claim comes from [koppikarp/tesk-autoinhibition-plug](https://github.com/koppikarp/tesk-autoinhibition-plug):
 a conserved 19-residue motif (TESK2 399-417, TESK1 378-396) folds back into the kinase's own
-substrate cleft, and mutating its anchors releases it. Its structural evidence is a 4.5 µs AMBER
-campaign (18 × 250 ns). This asks the same question for 3.8 L40S GPU-hours ($10.02 on Modal).
+substrate cleft, and mutating its anchors releases it. Its evidence is a 4.5 µs AMBER campaign
+(18 × 250 ns, six variants). This asks the same question for 3.8 L40S GPU-hours ($10.02 on Modal,
+end to end including alignments).
 
 ![plug closed fraction per variant](figures/tesk_plug_bioemu2_validation.png)
 
 ## Results
 
 `closed` = fraction of samples with plug RMSD < 4 Å to the AlphaFold docked pose, after
-superposing the kinase core. n = 200 samples per variant, seed 20261210. Each sample is an
-independent draw from BioEmu2's learned distribution, so unlike MD frames they carry no
-autocorrelation, but the CI is sampling error on *that* distribution and does not bound how far
-the model sits from true equilibrium.
+superposing the kinase core. n = 200 samples per variant, seed 20261210. Samples are independent
+draws from BioEmu2's learned distribution, so unlike MD frames they carry no autocorrelation, but
+the CI is sampling error on *that* distribution and does not bound its distance from true
+equilibrium.
 
 | variant | closed % | 95% CI | preprint MD % (replicate range) |
 |---|---|---|---|
@@ -32,31 +33,30 @@ the model sits from true equilibrium.
 ## Findings
 
 **The ordering reproduces.** On the four TESK2 variants the preprint simulated, both methods give
-A404V > WT > F402A > triple-Ala, including the non-obvious detail that the benign gnomAD control
-ranks above wild type. With four items an exact match is p ≈ 0.04 under a permutation null:
-supportive, not conclusive.
+A404V > WT > F402A > triple-Ala. An exact match of four items is p ≈ 0.04 under a permutation
+null: supportive, not conclusive. A404V over WT is the weak link, since the preprint's three
+replicates separate cleanly but n=3 vs 3 cannot do better than p = 0.05.
 
 **Release is specific, not unfolding.** Every core folds to within 1.79 Å of its AlphaFold model,
-and to within 1.47 Å across the TESK2 series. The plug comes off; the kinase does not.
+1.47 Å across the TESK2 series. The plug comes off; the kinase does not.
 
-**F402 carries the plug almost alone.** Neither single-anchor mutant was simulated in the
-preprint. N400A (66.5%) and R405A (71.5%) are mild, about 12 to 17 points below WT with
-overlapping intervals. F402A collapses to 4.5%, nearly as released as the triple mutant. This is
-the one place this repo adds a testable prediction rather than a check.
+**F402 carries the plug almost alone.** Neither single-anchor mutant was simulated. N400A (66.5%)
+and R405A (71.5%) sit 12 to 17 points below WT with overlapping intervals; F402A collapses to
+4.5%, nearly as released as the triple mutant. This is the one prediction here rather than a
+check.
 
 **On F402A the two methods disagree, and the MD cannot adjudicate.** The preprint reads its F402A
 replicates `[99.8, 9.5, 97.1]` as cooperative bistability. BioEmu2 puts F402A at 4.5%, at or below
-the lowest of those three and far from the other two. Over 3 × 250 ns, bistability and
-non-convergence are the same observation, so the 68.8% mean has no precision to compare against.
-What this adds is that sampling the equilibrium directly weights F402A heavily toward released.
+the lowest of the three. Over 3 × 250 ns bistability and non-convergence are the same observation,
+so the 68.8% mean has no precision to compare against. Sampling equilibrium directly weights F402A
+toward released.
 
 **TESK1's isolated plug does not stay docked, which is the preprint's own result.** BioEmu2 gives
-TESK1 WT 0.0%, its MD gives 0.8%, and the preprint explicitly attributes this to TESK1 relying on
-the downstream 14-3-3β clamp rather than on the plug alone. This reproduces that result, it does
-not refute it. The preprint likewise states that R384W alone does not release isolated TESK1
-(p = 0.111), so the 17.3% beside the 0.0% here is not a disagreement either. The only open point
-is editorial: the title says the plug autoinhibits TESK1 *and* TESK2, while the body shows the
-isolated TESK1 plug unlatched.
+TESK1 WT 0.0%, its MD 0.8%, and the preprint attributes this to TESK1 relying on the downstream
+14-3-3β clamp rather than the plug alone. This reproduces that, it does not refute it. The
+preprint also states R384W alone does not release isolated TESK1 (p = 0.111), so the 17.3% beside
+0.0% is no disagreement either. The open point is editorial: the title says the plug autoinhibits
+TESK1 *and* TESK2, while the body shows the isolated TESK1 plug unlatched.
 
 ## Caveats
 
@@ -65,11 +65,11 @@ isolated TESK1 plug unlatched.
   result is the mutational differential, which AlphaFold was never asked about.
 - **The 0.0% cells are floor-saturated**, so the bottom three cannot be ranked against each other.
 - **MSA-locked.** A single-sequence arm was run and discarded: core RMSD 18.2 Å, i.e. it could not
-  fold the kinase at all, and its clean-looking 0.0% rows were artifact. This is why
-  `core_rmsd_to_afdb_mean` is reported per cell. It is a validity guard, not decoration.
+  fold the kinase at all, and its clean-looking 0.0% rows were artifact. Hence
+  `core_rmsd_to_afdb_mean` per cell: a validity guard, not decoration.
 - Both sides compute the same quantity (core-aligned CA plug RMSD over the 19-residue plug, 4 Å
   cutoff) but differ in system (tethered chain vs free peptide), sampling, reference and core-fit
-  selection, so they compare as a rank order rather than value for value.
+  selection, so they compare as a rank order, not value for value.
 - Single seed, one construct, one model.
 
 ## Reproducing

@@ -101,7 +101,7 @@ fig.text(0.5, 0.028,
          "Whiskers are sampling error on BioEmu2's own distribution, not its distance from "
          "true equilibrium. MD values are escape dwell times over 250 ns, not\n"
          "populations, and its three F402A replicates span 9.5 to 99.8%. Ordering agrees on "
-         "the four variants the preprint ran (p ≈ 0.04, n=4).",
+         "the four TESK2 variants the preprint ran (p ≈ 0.04, n=4).",
          ha="center", va="bottom", fontsize=10.5, color=GREY, style="italic",
          linespacing=1.6)
 
