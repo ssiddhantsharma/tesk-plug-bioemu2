@@ -1,9 +1,10 @@
 """BioEmu2 equilibrium ensembles of the TESK1/TESK2 autoinhibitory plug.
 
 The preprint's MD deletes the 331-396 linker and simulates the plug as a free peptide over
-250 ns, so its "% bound" is an escape dwell time. Here the plug stays tethered and BioEmu2
-draws i.i.d. from equilibrium, giving a population with a binomial CI. Expect the ordering
-to be comparable, not the absolute values.
+250 ns, so its "% bound" is an escape dwell time. Here the plug stays tethered and each sample
+is an independent draw from BioEmu2's learned distribution, giving a population fraction rather
+than a dwell time. The CI covers sampling error only, not the model's distance from the true
+equilibrium. Expect the ordering to be comparable, not the absolute values.
 
   modal run modal_tesk_bioemu2.py --stage smoke
   modal run modal_tesk_bioemu2.py --stage all --run-name my-run

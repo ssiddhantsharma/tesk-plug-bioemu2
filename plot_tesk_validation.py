@@ -93,14 +93,16 @@ fig.legend(handles=[Patch(facecolor=NAVY, edgecolor=INK, lw=0.9,
            loc="upper center", bbox_to_anchor=(0.5, 0.915), ncol=2, frameon=False,
            fontsize=12.5, columnspacing=2.4)
 
-fig.text(0.5, 0.133,
+fig.text(0.5, 0.192,
          f"n={n} samples/variant · seed 20261210 · L40S, 3.8 GPU-h, $10.02 · "
          f"deep ColabFold MSA · core RMSD to AlphaFold {core.min():.2f} to "
          f"{core.max():.2f} Å, every cell valid",
          ha="center", fontsize=11.5, color=INK)
 fig.text(0.5, 0.012,
-         "Both sides measure core-aligned CA plug RMSD over residues 399 to 417, 4 Å "
-         "cutoff. Whisker = 95% bootstrap CI over 200 i.i.d. samples.\n"
+         "Both sides measure core-aligned CA plug RMSD over residues 399 to 417, 4 Å cutoff. "
+         "Each sample is an independent draw, so unlike MD frames they carry no\n"
+         "autocorrelation, but the whisker is 95% bootstrap sampling error on BioEmu2's own "
+         "distribution and does not bound its distance from true equilibrium.\n"
          "The MD deletes the 331 to 396 linker and runs the plug as a free peptide, so its "
          "value is an escape dwell time over 250 ns, not a population: its three\n"
          "F402A replicates span 9.5 to 99.8%, so that 68.8% mean has no precision to compare "
@@ -108,7 +110,7 @@ fig.text(0.5, 0.012,
          ha="center", va="bottom", fontsize=10.5, color=GREY, style="italic",
          linespacing=1.6)
 
-fig.subplots_adjust(left=0.195, right=0.685, top=0.855, bottom=0.30)
+fig.subplots_adjust(left=0.195, right=0.685, top=0.855, bottom=0.335)
 DEST.parent.mkdir(parents=True, exist_ok=True)
 fig.savefig(DEST, dpi=200, facecolor="white")
 plt.close(fig)

@@ -13,7 +13,10 @@ the same question for 3.8 L40S GPU-hours ($10.02 on Modal).
 ## Results
 
 `closed` = fraction of samples with plug RMSD < 4 Å to the AlphaFold docked pose, after
-superposing the kinase core. n = 200 i.i.d. equilibrium samples per variant, seed 20261210.
+superposing the kinase core. n = 200 samples per variant, seed 20261210. Each sample is an
+independent draw from BioEmu2's learned distribution, so unlike MD frames they carry no
+autocorrelation, but the CI is sampling error on *that* distribution and does not bound how far
+the model sits from true equilibrium.
 
 | variant | closed % | 95% CI | preprint MD % (replicate range) |
 |---|---|---|---|
@@ -33,8 +36,8 @@ A404V > WT > F402A > triple-Ala, including the non-obvious detail that the benig
 ranks above wild type. With four items an exact match is p ≈ 0.04 under a permutation null:
 supportive, not conclusive.
 
-**Release is specific, not unfolding.** Every mutant core still folds to within 1.33 to 1.47 Å of
-the AlphaFold model.
+**Release is specific, not unfolding.** Every core folds to within 1.79 Å of its AlphaFold model,
+and to within 1.47 Å across the TESK2 series. The plug comes off; the kinase does not.
 
 **F402 carries the plug almost alone.** Neither single-anchor mutant was simulated in the
 preprint. N400A (66.5%) and R405A (71.5%) are mild, about 12 to 17 points below WT with
