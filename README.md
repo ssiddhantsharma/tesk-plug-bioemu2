@@ -72,6 +72,44 @@ TESK1 *and* TESK2, while the body shows the isolated TESK1 plug unlatched.
   selection, so they compare as a rank order, not value for value.
 - Single seed, one construct, one model.
 
+## Running it faster
+
+[colabfold-cuda](https://github.com/sokrypton/colabfold-cuda) ships `cf-bioemu2`, a C++/CUDA
+rewrite of the same model. Rerunning this on it, same L40S, same cached 9,560-row alignment, same
+200 samples at 200 EDM steps and batch 16, alignment and model load excluded from the timer. All
+three `cf` arms read the same int8 weights and the same per-chunk seeds, so they are paired and
+can be compared sample by sample.
+
+![cf-bioemu2 precision paths vs the reference](figures/tesk_cfcuda_speedup.png)
+
+| arm | arithmetic | TESK2 WT | speedup | closed % | 95% CI | vs `--exact`, paired |
+|---|---|---|---|---|---|---|
+| vendor BioEmu2 | float32 | 1,100 s | 1.00x | 83.5 | 78.5 to 88.5 | not paired |
+| `cf --exact` | float32 | 1,041 s | 1.06x | 97.0 | 94.5 to 99.0 | reference arm |
+| `cf --no-fp8` | f16/bf16 | 253 s | **4.34x** | 97.0 | 94.5 to 99.0 | median 0.008 Å, **0/200** moved |
+| `cf` default | f16/bf16 + FP8 | 248 s | 4.44x | 60.0 | 53.0 to 66.5 | median 1.48 Å, **76/200** moved |
+
+**Use `--no-fp8`.** It is 4.34x against the reference and reproduces the float32 arm exactly: zero
+of 200 samples cross the 4 Å cut, median paired difference 0.008 Å, mean plug RMSD 2.28 Å in both.
+FP8 on top buys 2.2% more speed and moves 76 of the 200 samples across that cut, taking the mean
+plug RMSD from 2.28 to 4.04 Å. On this workload FP8 is close to pure loss.
+
+**The CUDA rewrite is not where the speed is either.** At float32 the port is 1.06x. The 4.3x comes
+from f16/bf16 and the fused trunk kernels, and that part is numerically free here.
+
+**Something separate, and smaller, remains unexplained.** Every `cf` arm sits at 97.0% against the
+vendor's 83.5%, so a +13.5-point offset survives at float32 arithmetic. That is the port and the
+int8 weights together. Separating them needs a float32 weight blob, which the CLI will not fetch,
+so it is not resolved here.
+
+**The rank order was never at risk.** With FP8 on, all six TESK2 variants still come out in the
+same order as the vendor run, so the ordering result above holds under any of these arms.
+
+Core RMSD to AlphaFold is 1.31 to 1.80 Å in every cf cell, the same range as vendor, so none of
+this is a folding failure. The `--no-fp8` and `--exact` arms were run on TESK2 WT only. Timing is
+sampling only and is not comparable to the $10.02 above, which is end to end across four
+containers. One timed run per arm; the 2.2% FP8 speed gain is within that noise.
+
 ## Reproducing
 
 Needs a [Modal](https://modal.com) account and an NVIDIA GPU. No local install.
@@ -80,6 +118,12 @@ Needs a [Modal](https://modal.com) account and an NVIDIA GPU. No local install.
 modal run modal_tesk_bioemu2.py --stage smoke                    # 1 variant, 8 samples
 modal run modal_tesk_bioemu2.py --stage all --run-name my-run    # 8 variants, n=200
 uvx --python 3.12 --with matplotlib,numpy python plot_tesk_validation.py
+
+modal run modal_cfcuda_bench.py::main --arm cf     # cf-bioemu2 int8, 8 variants
+modal run modal_cfcuda_bench.py::main --arm ref    # vendor PyTorch, 2 variants
+modal run modal_cfcuda_bench.py::main --arm exact
+modal run modal_cfcuda_bench.py::main --arm nofp8
+uvx --python 3.12 --with matplotlib,numpy python plot_cfcuda_speedup.py
 ```
 
 Sequence numbering is checkable offline, no GPU. This asserts both plug motifs and every mutation
@@ -93,8 +137,11 @@ python constructs.py
 |---|---|
 | `constructs.py` | constructs from UniProt Q15569 / Q96S53, variants, `verify()` |
 | `modal_tesk_bioemu2.py` | Modal app: sampling plus closed-fraction and anchor-contact analysis |
-| `plot_tesk_validation.py` | the figure |
+| `plot_tesk_validation.py` | the first figure |
 | `tesk-pilot_results.json` | per-variant results including all 200 per-sample plug RMSDs |
+| `modal_cfcuda_bench.py` | cf-bioemu2 vs vendor, same GPU and alignment, sampling-only timing |
+| `plot_cfcuda_speedup.py` | the acceleration figure |
+| `cfcuda_bench_{cf,ref,exact,nofp8}.json` | timings and scores per arm |
 
 ## Gotchas worth knowing
 
@@ -107,13 +154,32 @@ python constructs.py
 - AFDB's Q96S53 entry is 571 aa against UniProt's 573. Identical through 571, so numbering is
   unaffected here, but check before trusting any residue index.
 - In BioEmu2, `num_steps` belongs to `sampler_from_preset(...)`, not `EmuSession.sample()`.
+- `MAX_SEQS = 4092` in cf-bioemu2 is BioEmu2's own MSA row cap, not something the port imposes,
+  so a 9,560-row alignment is truncated identically in both arms.
+- cf-bioemu2 draws its own noise and ignores the reference implementation's seed, so matched seeds
+  do not give matched samples. Compare distributions, not trajectories.
+- `cf-bioemu2 --exact` is float32 *arithmetic*, not float32 weights. The CLI downloads one int8
+  blob and there is no flag to fetch anything else; `--weights=<dir>` wants a float32 blob you
+  exported yourself. Do not read an `--exact` run as an unquantised reference.
+- FP8 is on by default on compute capability 8.9 and up, so an L40S, L4, Ada or Hopper card takes
+  a different numerical path from the A100 the port is benchmarked on. `--no-fp8` is the arm to
+  use for anything where the number, not the ranking, is the output.
 
 ## Credit
 
 The hypothesis, the MD campaign and all comparison numbers are
 [Pratik Koppikar's](https://github.com/koppikarp/tesk-autoinhibition-plug). This is an independent
 cross-check and is not endorsed by that author. Per-replicate MD values were read from that repo's
-`results/06_biowulf_md_analysis.json`. [BioEmu2](https://github.com/microsoft/bioemu2) is by
-Microsoft Research AI for Science.
+`results/06_biowulf_md_analysis.json`. That preprint is distributed as a PDF in its own repository
+and is not on a preprint server, so there is no DOI to cite for it; cite the repository.
+
+[BioEmu2](https://github.com/microsoft/bioemu2) is by Microsoft Research AI for Science.
+[cf-bioemu2](https://github.com/sokrypton/colabfold-cuda) is Sergey Ovchinnikov's CUDA port.
+
+## Citing this
+
+`CITATION.cff` and `.zenodo.json` are in the repository. Archiving a release on Zenodo mints the
+DOI; until that is done there is no DOI for this work either, and the repository URL is the
+citation.
 
 MIT, Siddhant Sharma, 2026.

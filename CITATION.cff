@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+title: "TESK plug, a BioEmu2 cross-check"
+message: "If you use this cross-check, please cite it as below."
+type: software
+authors:
+  - given-names: Siddhant
+    family-names: Sharma
+repository-code: "https://github.com/ssiddhantsharma/tesk-plug-bioemu2"
+abstract: >-
+  An independent test of the C-terminal pseudosubstrate plug proposed for human TESK1 and TESK2,
+  using BioEmu2 equilibrium ensembles in place of molecular dynamics, plus a same-GPU benchmark of
+  colabfold-cuda's cf-bioemu2 port against the reference implementation.
+keywords:
+  - TESK1
+  - TESK2
+  - autoinhibition
+  - pseudosubstrate
+  - BioEmu2
+  - protein conformational ensembles
+  - colabfold-cuda
+license: MIT

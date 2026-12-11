@@ -1,0 +1,26 @@
+{
+  "timing": [
+    {
+      "arm": "ref",
+      "variant": "T2_WT",
+      "n": 200,
+      "steps": 200,
+      "gpu": "L40S",
+      "batch": 16,
+      "sample_seconds": 1100.25,
+      "seconds_per_sample": 5.501,
+      "path": "/vol/cfcuda_bench/bench16/ref__T2_WT"
+    },
+    {
+      "arm": "ref",
+      "variant": "T1_WT",
+      "n": 200,
+      "steps": 200,
+      "gpu": "L40S",
+      "batch": 16,
+      "sample_seconds": 988.12,
+      "seconds_per_sample": 4.941,
+      "path": "/vol/cfcuda_bench/bench16/ref__T1_WT"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "title": "TESK plug, a BioEmu2 cross-check",
+  "upload_type": "software",
+  "license": "mit",
+  "creators": [{"name": "Sharma, Siddhant"}],
+  "description": "An independent test of the C-terminal pseudosubstrate plug proposed for human TESK1 and TESK2, using BioEmu2 equilibrium ensembles in place of molecular dynamics, plus a same-GPU benchmark of colabfold-cuda's cf-bioemu2 port against the reference implementation.",
+  "keywords": ["TESK1", "TESK2", "autoinhibition", "pseudosubstrate", "BioEmu2", "colabfold-cuda"],
+  "related_identifiers": [
+    {"identifier": "https://github.com/koppikarp/tesk-autoinhibition-plug", "relation": "isSupplementTo", "scheme": "url"},
+    {"identifier": "https://github.com/microsoft/bioemu2", "relation": "references", "scheme": "url"},
+    {"identifier": "https://github.com/sokrypton/colabfold-cuda", "relation": "references", "scheme": "url"}
+  ]
+}
