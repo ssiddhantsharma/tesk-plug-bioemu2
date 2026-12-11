@@ -204,16 +204,11 @@ def analyze(variant: str, msa_mode: str, run_name: str) -> dict:
 
 STAGES = {
     "smoke": (["T2_WT"], ["deep"], 8),
-    # Single anchors the preprint never ran: tests whether the response is graded.
-    "singles": (["T2_N400A", "T2_R405A"], ["deep"], 200),
     "all": (["T2_A404V", "T2_WT", "T2_R405A", "T2_N400A", "T2_F402A", "T2_NFR_AAA",
              "T1_WT", "T1_R384W"], ["deep"], 200),
+    # kept for provenance: this is the arm that showed query_only cannot fold the
+    # kinase core at all (core RMSD 18.2 A vs 1.4 A with an MSA), so `all` is deep only.
     "pilot": (["T2_WT", "T2_NFR_AAA"], ["deep", "query_only"], 200),
-    # deep only: the pilot showed query_only cannot fold the kinase core at all
-    # (core RMSD 18.2 A vs 1.4 A with an MSA), so that arm yields no valid plug
-    # measurement. Mutation washout turned out not to be a problem in `deep`.
-    "full":  (["T2_WT", "T2_A404V", "T2_F402A", "T2_NFR_AAA", "T1_WT", "T1_R384W"],
-              ["deep"], 200),
 }
 
 

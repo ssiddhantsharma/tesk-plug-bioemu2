@@ -1,13 +1,11 @@
 """cf-bioemu2 (colabfold-cuda) vs vendor BioEmu2, same constructs, same MSA, same GPU.
 
-Arm A: cf-bioemu2, 8 variants, n=200.   Arm B: vendor PyTorch, 2 variants, n=200.
-Both time SAMPLING ONLY (MSA cached, weights and model pre-warmed) so the speed-up is
-same-basis. The port draws its own noise, so metrics compare as populations, not sample
-for sample.
+Four arms: cf default, cf --exact, cf --no-fp8, and vendor PyTorch. All time SAMPLING
+ONLY (MSA cached, weights and model pre-warmed) so the speed-up is same-basis. The cf
+arms share weights and per-chunk seeds, so they pair sample by sample; the port draws its
+own noise, so cf against vendor compares as populations only.
 
-  modal run modal_cfcuda_bench.py::smoke
-  modal run modal_cfcuda_bench.py::main --arm cf
-  modal run modal_cfcuda_bench.py::main --arm ref
+  modal run modal_cfcuda_bench.py::main --arm cf|exact|nofp8|ref
 """
 
 import os
@@ -72,17 +70,15 @@ ref_image = (
 )
 
 
-def _sh(cmd: str, cwd: str = SRC) -> "tuple[int, str, float]":
+def _sh(cmd: str, cwd: str = SRC) -> "tuple[int, float]":
     t0 = time.perf_counter()
     p = subprocess.Popen(["bash", "-lc", cmd], cwd=cwd, text=True, bufsize=1,
                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                          env={**os.environ, "HOME": "/root"})
-    out = []
     assert p.stdout is not None
     for line in p.stdout:
         print(line, end="", flush=True)
-        out.append(line)
-    return p.wait(), "".join(out), time.perf_counter() - t0
+    return p.wait(), time.perf_counter() - t0
 
 
 def _a3m_for(seq: str) -> str:
@@ -103,7 +99,9 @@ def cf_sample(variant: str, n: int, run: str, mode: str = "fast") -> dict:
     mode picks the precision path. All three read the same int8 weight blob: --exact changes
     the arithmetic, not the weights, and --no-fp8 drops FP8 while keeping f16/bf16.
     """
+    import json
     import sys
+
     sys.path.insert(0, "/root")
     from constructs import VARIANTS
 
@@ -122,7 +120,7 @@ def cf_sample(variant: str, n: int, run: str, mode: str = "fast") -> dict:
 
     warm_dir = out / "warm"
     warm_dir.mkdir(exist_ok=True)
-    rc, _, _ = _sh(f"{base} --samples=1 --seed=1 --out={warm_dir}/w.pdb")
+    rc, _ = _sh(f"{base} --samples=1 --seed=1 --out={warm_dir}/w.pdb")
     if rc != 0:
         raise RuntimeError(f"{variant}: cf-bioemu2 warm-up failed rc={rc}")
 
@@ -131,7 +129,7 @@ def cf_sample(variant: str, n: int, run: str, mode: str = "fast") -> dict:
         k = min(CF_BATCH, n - sampled)
         d = out / f"chunk{chunk}"
         d.mkdir(exist_ok=True)
-        rc, _, w = _sh(f"{base} --samples={k} --seed={SEED + chunk} --out={d}/s.pdb")
+        rc, w = _sh(f"{base} --samples={k} --seed={SEED + chunk} --out={d}/s.pdb")
         if rc != 0:
             raise RuntimeError(f"{variant}: cf-bioemu2 chunk {chunk} rc={rc}")
         secs += w
@@ -142,7 +140,7 @@ def cf_sample(variant: str, n: int, run: str, mode: str = "fast") -> dict:
     res = {"arm": tag, "variant": variant, "n": sampled, "steps": STEPS,
            "gpu": GPU, "batch": CF_BATCH, "sample_seconds": round(secs, 2),
            "seconds_per_sample": round(secs / sampled, 3), "path": str(out)}
-    (out / "timing.json").write_text(__import__("json").dumps(res, indent=2))
+    (out / "timing.json").write_text(json.dumps(res, indent=2))
     volume.commit()
     print(f"[{tag}/{variant}] {sampled} samples in {secs:.1f}s "
           f"= {secs / sampled:.2f} s/sample", flush=True)

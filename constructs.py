@@ -54,11 +54,6 @@ class Construct:
             raise ValueError(f"{self.name}: residue {resid} outside construct")
         return i
 
-    def core_indices(self) -> list:
-        lo, hi = self.kinase_domain
-        alo, ahi = self.activation_loop
-        return [self.idx(r) for r in range(lo, hi + 1) if not alo <= r <= ahi]
-
     def plug_indices(self) -> list:
         lo, hi = self.plug
         return [self.idx(r) for r in range(lo, hi + 1)]
