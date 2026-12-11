@@ -73,8 +73,9 @@ TESK1 *and* TESK2, while the body shows the isolated TESK1 plug unlatched.
 
 [colabfold-cuda](https://github.com/sokrypton/colabfold-cuda) ships `cf-bioemu2`, a C++/CUDA
 rewrite of the same model. Rerun here on the same L40S, same cached 9,560-row alignment, 200
-samples at 200 EDM steps, batch 16, timing sampling only. The three `cf` arms share one int8
-weight blob and the same per-chunk seeds, so they pair sample by sample.
+samples at 200 EDM steps, batch 16, timing sampling only. `closed %` is the same observable as
+above: the share of samples with the plug docked. The three `cf` arms share one int8 weight blob
+and the same per-chunk seeds, so they pair sample by sample.
 
 ![cf-bioemu2 precision paths vs the reference](figures/tesk_cfcuda_speedup.png)
 
