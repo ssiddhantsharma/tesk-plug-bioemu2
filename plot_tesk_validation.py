@@ -38,7 +38,7 @@ MD_REPS = {
     "T1_WT": [0.8, 1.7, 0.0], "T1_R384W": [15.4, 10.8, 25.8],
 }
 
-rows = {r["variant"]: r for r in json.loads((HERE / "tesk-pilot_results.json").read_text())}
+rows = {r["variant"]: r for r in json.loads((HERE / "tesk-f32_results.json").read_text())}
 t2 = sorted([v for v in rows if v.startswith("T2_")], key=lambda v: -rows[v]["closed_pct"])
 t1 = sorted([v for v in rows if v.startswith("T1_")], key=lambda v: -rows[v]["closed_pct"])
 order = t2 + t1
@@ -49,7 +49,7 @@ hi = np.array([rows[v]["closed_pct_ci95"][1] for v in order])
 core = np.array([rows[v]["core_rmsd_to_afdb_mean"] for v in order])
 n = rows[order[0]]["n_samples"]
 
-fig, ax = plt.subplots(figsize=(13.4, 7.6))
+fig, ax = plt.subplots(figsize=(13.4, 8.3))
 pos = np.arange(len(order))
 
 ax.barh(pos, emu, 0.64, color=NAVY, edgecolor=INK, linewidth=0.9, zorder=3)
@@ -81,8 +81,9 @@ ax.spines["left"].set_color(INK)
 ax.spines["bottom"].set_color(INK)
 ax.axhline(len(t2) - 0.5, color=LGREY, lw=1.2)
 
-ax.set_title("A $10 BioEmu2 ensemble reproduces the 4.5 µs MD ordering, and pins the "
-             "TESK2 plug on F402", fontsize=17, fontweight="bold", pad=34, color=INK)
+ax.set_title("A $10 BioEmu2 ensemble pins the TESK2 plug on F402, and contradicts the "
+             "4.5 µs MD on the benign A404V control",
+             fontsize=15.5, fontweight="bold", pad=34, color=INK)
 
 fig.legend(handles=[Patch(facecolor=NAVY, edgecolor=INK, lw=0.9,
                           label="BioEmu2 equilibrium ensemble (this work)"),
@@ -93,19 +94,22 @@ fig.legend(handles=[Patch(facecolor=NAVY, edgecolor=INK, lw=0.9,
            loc="upper center", bbox_to_anchor=(0.5, 0.915), ncol=2, frameon=False,
            fontsize=12.5, columnspacing=2.4)
 
-fig.text(0.5, 0.105,
-         f"n={n} independent samples/variant · seed 20261210 · L40S, 3.8 GPU-h, $10.02 · "
+fig.text(0.5, 0.150,
+         f"n={n} independent samples/variant · seed 20261210 · L40S float32 "
+         f"(precision=32-true), $10.34 · "
          f"core RMSD to AlphaFold {core.min():.2f} to {core.max():.2f} Å, every cell valid",
          ha="center", fontsize=11.5, color=INK)
-fig.text(0.5, 0.028,
+fig.text(0.5, 0.022,
          "Whiskers are sampling error on BioEmu2's own distribution, not its distance from "
          "true equilibrium. MD values are escape dwell times over 250 ns, not\n"
-         "populations, and its three F402A replicates span 9.5 to 99.8%. Ordering agrees on "
-         "the four TESK2 variants the preprint ran (p ≈ 0.04, n=4).",
+         "populations, and its three F402A replicates span 9.5 to 99.8%. WT and A404V invert "
+         "against the MD here (disjoint CIs), so the ordering matches on 2 of 4.\n"
+         "Run at float32: bare load_model() is bf16-mixed, which on sm_89 costs WT 13.5 points "
+         "and produces the opposite A404V/WT ordering.",
          ha="center", va="bottom", fontsize=10.5, color=GREY, style="italic",
          linespacing=1.6)
 
-fig.subplots_adjust(left=0.195, right=0.685, top=0.855, bottom=0.235)
+fig.subplots_adjust(left=0.195, right=0.685, top=0.865, bottom=0.265)
 DEST.parent.mkdir(parents=True, exist_ok=True)
 fig.savefig(DEST, dpi=200, facecolor="white")
 plt.close(fig)

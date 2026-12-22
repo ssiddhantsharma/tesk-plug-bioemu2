@@ -26,11 +26,13 @@ VOL = Path("/vol")
 image = (
     modal.Image.debian_slim(python_version="3.12")
     .apt_install("git", "curl")
-    .pip_install("bioemu2[cuda]", "mdtraj", "numpy", "scipy", "requests")
+    .pip_install("bioemu2[cuda]==0.1.0rc0", "mdtraj", "numpy", "scipy", "requests")
     .env({"BIOEMU2_MSA_CACHE": "/vol/msa_cache", "HF_HOME": "/vol/hf"})
     .add_local_python_source("constructs")
 )
 
+PRECISION = os.environ.get("PRECISION", "bf16-mixed")
+MATMUL_PRECISION = os.environ.get("MATMUL_PRECISION", "high")
 SEED = 20261210
 BOUND_RMSD_CUTOFF = 4.0      # A, matches the published plug_bound_lt4A_pct cutoff
 ANCHOR_CONTACT_CUTOFF = 5.0  # A, min heavy-atom distance counted as an anchor contact
@@ -44,7 +46,8 @@ ANCHOR_CONTACT_CUTOFF = 5.0  # A, min heavy-atom distance counted as an anchor c
     timeout=TIMEOUT_MINUTES * 60, cpu=8, memory=32768,
 )
 def sample_variant(variant: str, msa_mode: str, num_samples: int,
-                   batch_size: int, num_steps: int, run_name: str) -> dict:
+                   batch_size: int, num_steps: int, run_name: str,
+                   precision: str, matmul_precision: str) -> dict:
     """Draw an equilibrium ensemble for one variant."""
     import json
 
@@ -76,7 +79,8 @@ def sample_variant(variant: str, msa_mode: str, num_samples: int,
     depth = len(msa)
     print(f"[{variant}/{msa_mode}] len={len(seq)} msa_depth={depth}", flush=True)
 
-    model = load_model()
+    print(f"[{variant}/{msa_mode}] precision={precision} matmul={matmul_precision}", flush=True)
+    model = load_model(precision=precision, matmul_precision=matmul_precision)
     session = EmuSession(system, model=model, mode="equilibrium", msa=msa)
     # plain edm: the steering presets would bias the observable being measured
     sampler = sampler_from_preset("edm", mode="equilibrium", num_steps=num_steps)
@@ -87,6 +91,8 @@ def sample_variant(variant: str, msa_mode: str, num_samples: int,
     manifest = {
         "variant": variant, "msa_mode": msa_mode, "msa_depth": depth,
         "sequence": seq, "num_samples": num_samples, "num_steps": num_steps, "seed": SEED,
+        "batch_size": batch_size,
+        "precision": precision, "matmul_precision": matmul_precision,
         "mutations": {str(k): v for k, v in con.mutations.items()},
         "path": str(out), "skipped": False,
     }
@@ -226,8 +232,10 @@ def main(stage: str = "smoke", run_name: str = "", msa_mode: str = "deep",
     n = num_samples or default_n
     run_name = run_name or f"tesk-{stage}"
 
-    jobs = [(v, m, n, batch_size, num_steps, run_name) for v in variants for m in arms]
+    jobs = [(v, m, n, batch_size, num_steps, run_name, PRECISION, MATMUL_PRECISION)
+            for v in variants for m in arms]
     print(f"run_name={run_name}  stage={stage}  GPU={GPU}  "
+          f"precision={PRECISION}/{MATMUL_PRECISION}  "
           f"{len(jobs)} jobs x {n} samples x {num_steps} steps")
     for v, m, *_ in jobs:
         print(f"  - {v} / {m}")
