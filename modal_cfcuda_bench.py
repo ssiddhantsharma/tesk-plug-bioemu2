@@ -5,6 +5,12 @@ ONLY (MSA cached, weights and model pre-warmed) so the speed-up is same-basis. T
 arms share weights and per-chunk seeds, so they pair sample by sample; the port draws its
 own noise, so cf against vendor compares as populations only.
 
+TRUNK PRECISION IS PART OF THE BASIS. The vendor arm defaults to bf16-mixed + TF32,
+because that is what a bare load_model() does -- it is NOT float32. Timing a float32
+vendor arm against a cf arm inflates the speed-up (float32 is ~1.56x slower on L40S).
+Set REF_PRECISION=32-true REF_MATMUL=highest to time the float32 basis instead; the
+value used is recorded in each timing.json.
+
   modal run modal_cfcuda_bench.py::main --arm cf|exact|nofp8|ref
 """
 
@@ -33,6 +39,11 @@ SEED: Final[int] = 20261210
 STEPS: Final[int] = 200
 CF_BATCH: Final[int] = int(os.environ.get("CF_BATCH", "16"))
 REF_BATCH: Final[int] = 16
+# Vendor-arm trunk precision. Default reproduces the measured basis (bare load_model()
+# is bf16-mixed + TF32). Threaded as a function ARG, never read inside the container:
+# os.environ there is the container's, not the launching shell's.
+REF_PRECISION: Final[str] = os.environ.get("REF_PRECISION", "bf16-mixed")
+REF_MATMUL: Final[str] = os.environ.get("REF_MATMUL", "high")
 
 ALL8 = ["T2_A404V", "T2_WT", "T2_R405A", "T2_N400A", "T2_F402A",
         "T2_NFR_AAA", "T1_WT", "T1_R384W"]
@@ -149,7 +160,8 @@ def cf_sample(variant: str, n: int, run: str, mode: str = "fast") -> dict:
 
 @app.function(image=ref_image, gpu=GPU, volumes={str(VOL): volume},
               timeout=TIMEOUT, cpu=8, memory=32768)
-def ref_sample(variant: str, n: int, run: str) -> dict:
+def ref_sample(variant: str, n: int, run: str,
+               precision: str, matmul_precision: str) -> dict:
     """Arm B. MSA and model load happen before the timer starts."""
     import json
     import sys
@@ -169,7 +181,8 @@ def ref_sample(variant: str, n: int, run: str) -> dict:
     a3m.write_text(_a3m_for(seq))
     system = System.from_description(proteins=[seq])
     msa = get_msa(system, source=a3m)
-    model = load_model()
+    print(f"[ref/{variant}] precision={precision} matmul={matmul_precision}", flush=True)
+    model = load_model(precision=precision, matmul_precision=matmul_precision)
     session = EmuSession(system, model=model, mode="equilibrium", msa=msa)
     sampler = sampler_from_preset("edm", mode="equilibrium", num_steps=STEPS)
 
@@ -181,7 +194,8 @@ def ref_sample(variant: str, n: int, run: str) -> dict:
     save_frames(samples, out)
 
     res = {"arm": "ref", "variant": variant, "n": n, "steps": STEPS, "gpu": GPU,
-           "batch": REF_BATCH, "sample_seconds": round(secs, 2),
+           "batch": REF_BATCH, "precision": precision,
+           "matmul_precision": matmul_precision, "sample_seconds": round(secs, 2),
            "seconds_per_sample": round(secs / n, 3), "path": str(out)}
     (out / "timing.json").write_text(json.dumps(res, indent=2))
     volume.commit()
@@ -265,7 +279,8 @@ def main(arm: str = "cf", n: int = 200, run: str = "bench1"):
         scores = list(score_cf.starmap([(v, run, tag) for v in vs]))
         out = {"timing": timing, "scores": scores}
     elif arm == "ref":
-        out = {"timing": list(ref_sample.starmap([(v, n, run) for v in REF2]))}
+        out = {"timing": list(ref_sample.starmap(
+            [(v, n, run, REF_PRECISION, REF_MATMUL) for v in REF2]))}
     else:
         raise ValueError(arm)
 

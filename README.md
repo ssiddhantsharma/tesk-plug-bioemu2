@@ -172,7 +172,7 @@ UniProt records. No GPU, no network.
 | `tesk-pilot_results.json` | the superseded Dec-10 bf16 run, kept for provenance |
 | `modal_cfcuda_bench.py` | cf-bioemu2 vs vendor, same GPU and alignment, sampling-only timing |
 | `plot_cfcuda_speedup.py` | the acceleration figure |
-| `cfcuda_bench_{cf,ref,exact,nofp8}.json` | timings and scores per arm |
+| `cfcuda_bench_{cf,ref,exact,nofp8}.json` | timings and scores per arm. These predate the `precision` field, so they do not carry one; the vendor arm in them is `bf16-mixed` + TF32, as the table above records. Reruns write the field. |
 
 ## Gotchas
 
